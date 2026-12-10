@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # HireFlow – Recruitment & Internship Management Platform
 
 HireFlow is a full-stack **MERN** (MongoDB, Express.js, React.js, Node.js) recruitment and internship management platform built with a strict **three-tier client–server–database architecture**.
@@ -233,3 +234,6 @@ npm run build
   - Direct PDF resume upload via Multer + AWS S3 / Cloudinary.
   - Real-time notifications and messaging via Socket.IO.
   - Automated email reminders for upcoming interviews and overdue follow-up tasks.
+=======
+# HireFlow
+>>>>>>> f083a8b21b16ef1d5d5a381dd46525a824c98aa3
