@@ -28,22 +28,27 @@ const getJobs = async (query, requestingUser = null) => {
   } = query;
 
   const filter = {};
+  const isAdmin = requestingUser?.role === 'admin';
+  const isRecruiterListingOwnJobs =
+    requestingUser?.role === 'recruiter' && mine === 'true';
 
-  if (mine === 'true' && requestingUser) {
+  if (isRecruiterListingOwnJobs) {
     filter.recruiterId = requestingUser._id;
-    if (status && status !== 'all') {
-      filter.status = status;
-    }
   } else if (recruiterId) {
     filter.recruiterId = recruiterId;
-    if (status && status !== 'all') {
+  }
+
+  if (status && status !== 'all') {
+    if (isAdmin || isRecruiterListingOwnJobs) {
       filter.status = status;
+    } else if (status === 'draft') {
+      filter.status = { $in: [] };
+    } else {
+      filter.status = ['open', 'closed'].includes(status) ? status : 'open';
     }
-  } else if (requestingUser && requestingUser.role === 'admin' && status) {
-    if (status !== 'all') filter.status = status;
-  } else {
-    // Public browsing shows open jobs by default
-    filter.status = status && ['open', 'closed'].includes(status) ? status : 'open';
+  } else if (!isAdmin && !isRecruiterListingOwnJobs) {
+    // Public browsing shows open jobs by default and never includes drafts.
+    filter.status = 'open';
   }
 
   if (jobType && jobType !== 'all') {

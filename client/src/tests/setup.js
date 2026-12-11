@@ -1,5 +1,16 @@
 import '@testing-library/jest-dom';
 
+const jsdomLocalStorage = globalThis.jsdom?.window?.localStorage;
+if (!jsdomLocalStorage) {
+  throw new Error('jsdom localStorage is unavailable in the Vitest setup environment.');
+}
+
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  writable: true,
+  value: jsdomLocalStorage,
+});
+
 if (typeof window !== 'undefined') {
   if (!window.matchMedia) {
     window.matchMedia = (query) => ({

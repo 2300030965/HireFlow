@@ -179,6 +179,97 @@ describe('HireFlow Three-Tier API Integration Tests', () => {
     expect(searchRes.status).toBe(200);
     expect(searchRes.body.data.jobs.length).toBe(1);
     expect(searchRes.body.data.jobs[0]._id).toBe(createdJobId);
+
+    const ownDraftRes = await request(app)
+      .post('/api/jobs')
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        title: 'Private Draft Engineer',
+        company: 'TechNova',
+        description: 'This draft posting is only visible to its recruiter owner and administrators.',
+        location: 'Remote',
+        jobType: 'full-time',
+        salaryOrStipend: '$100k',
+        experience: '2 years',
+        applicationDeadline: '2030-12-31',
+        status: 'draft',
+      });
+    expect(ownDraftRes.status).toBe(201);
+    const ownDraftId = ownDraftRes.body.data.job._id;
+
+    const otherDraftRes = await request(app)
+      .post('/api/jobs')
+      .set('Authorization', `Bearer ${otherRecruiterToken}`)
+      .send({
+        title: 'Another Recruiter Draft',
+        company: 'OtherCo',
+        description: 'This draft posting belongs to a different recruiter account.',
+        location: 'Remote',
+        jobType: 'full-time',
+        salaryOrStipend: '$110k',
+        experience: '3 years',
+        applicationDeadline: '2030-12-31',
+        status: 'draft',
+      });
+    expect(otherDraftRes.status).toBe(201);
+    const otherDraftId = otherDraftRes.body.data.job._id;
+
+    const closedJobRes = await request(app)
+      .post('/api/jobs')
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        title: 'Closed Backend Engineer',
+        company: 'TechNova',
+        description: 'This closed posting checks administrator all-status visibility.',
+        location: 'Remote',
+        jobType: 'full-time',
+        salaryOrStipend: '$120k',
+        experience: '4 years',
+        applicationDeadline: '2030-12-31',
+        status: 'closed',
+      });
+    expect(closedJobRes.status).toBe(201);
+    const closedJobId = closedJobRes.body.data.job._id;
+
+    const adminDefaultJobs = await request(app)
+      .get('/api/jobs')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminDefaultJobs.status).toBe(200);
+    const adminDefaultIds = adminDefaultJobs.body.data.jobs.map((job) => job._id);
+    expect(adminDefaultIds).toEqual(
+      expect.arrayContaining([createdJobId, ownDraftId, otherDraftId, closedJobId])
+    );
+
+    const adminAllStatusJobs = await request(app)
+      .get('/api/jobs?status=all')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminAllStatusJobs.status).toBe(200);
+    expect(adminAllStatusJobs.body.data.jobs.map((job) => job._id)).toEqual(adminDefaultIds);
+
+    const publicDefaultJobs = await request(app).get('/api/jobs');
+    expect(publicDefaultJobs.status).toBe(200);
+    expect(publicDefaultJobs.body.data.jobs.map((job) => job._id)).toContain(createdJobId);
+    expect(publicDefaultJobs.body.data.jobs).toHaveLength(1);
+
+    const publicDraftJobs = await request(app).get('/api/jobs?status=draft');
+    expect(publicDraftJobs.status).toBe(200);
+    expect(publicDraftJobs.body.data.jobs).toHaveLength(0);
+
+    const recruiterOwnJobs = await request(app)
+      .get('/api/jobs?mine=true')
+      .set('Authorization', `Bearer ${recruiterToken}`);
+    expect(recruiterOwnJobs.status).toBe(200);
+    const recruiterOwnJobIds = recruiterOwnJobs.body.data.jobs.map((job) => job._id);
+    expect(recruiterOwnJobIds).toContain(ownDraftId);
+    expect(recruiterOwnJobIds).not.toContain(otherDraftId);
+
+    const otherRecruiterOwnJobs = await request(app)
+      .get('/api/jobs?mine=true')
+      .set('Authorization', `Bearer ${otherRecruiterToken}`);
+    expect(otherRecruiterOwnJobs.status).toBe(200);
+    const otherRecruiterOwnJobIds = otherRecruiterOwnJobs.body.data.jobs.map((job) => job._id);
+    expect(otherRecruiterOwnJobIds).toContain(otherDraftId);
+    expect(otherRecruiterOwnJobIds).not.toContain(ownDraftId);
   });
 
   it('handles job applications, prevents duplicates, and updates status', async () => {
@@ -302,7 +393,7 @@ describe('HireFlow Three-Tier API Integration Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(dashRes.status).toBe(200);
     expect(dashRes.body.data.stats.totalUsers).toBeGreaterThanOrEqual(4);
-    expect(dashRes.body.data.stats.totalJobs).toBe(1);
+    expect(dashRes.body.data.stats.totalJobs).toBe(4);
     expect(dashRes.body.data.stats.totalApplications).toBe(1);
 
     // Deactivate applicant account
